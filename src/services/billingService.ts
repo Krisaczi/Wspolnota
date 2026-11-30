@@ -1,101 +1,64 @@
-import i18n from '../i18n';
-import { lastInsertId, withTransaction } from '../db/client';
-import { listApartments } from '../db/repositories/apartmentsRepo';
-import { findAccountByCode } from '../db/repositories/accountsRepo';
+import { listChargesForPeriod, listChargesForApartment } from '../db/repositories/monthlyChargesRepo';
 import { listChargeTypes } from '../db/repositories/chargeTypesRepo';
-import {
-  deleteChargesForPeriod,
-  insertMonthlyCharge,
-  listChargesForPeriod,
-} from '../db/repositories/monthlyChargesRepo';
-import { planChargesForApartment } from '../domain/billing';
-import { ACCOUNT_CODES } from '../domain/accounting/types';
-import { periodDateRange } from '../lib/periods';
-import { AppError } from '../lib/errors';
-import type { MonthlyCharge } from '../domain/types';
+import { listApartments } from '../db/repositories/apartmentsRepo';
+import { withTransaction } from '../db/client';
 import { postJournalEntry, reverseSourceEntries } from './accounting/accountingService';
+import type { BillingResult } from '../domain/types';
+import type { ChargeView } from '../domain/types';
 
-export interface BillingResult {
-  created: number;
-  alreadyBilled: number;
-}
-
-const BILLING_SOURCE = 'billing' as const;
-
-function postChargeEntry(
-  chargeId: number,
-  period: string,
-  receivablesId: number,
-  feesId: number,
-  apartmentNumber: string,
-  amount: number,
-): void {
-  const result = postJournalEntry(
-    {
-      entryDate: periodDateRange(period).to,
-      description: i18n.t('serviceErrors.monthlyChargeDescription', { number: apartmentNumber }),
-      lines: [
-        { accountId: receivablesId, debitAmount: amount, creditAmount: 0 },
-        { accountId: feesId, debitAmount: 0, creditAmount: amount },
-      ],
-    },
-    { sourceType: BILLING_SOURCE, sourceId: chargeId },
-  );
-  if (!result.ok) {
-    throw new AppError(i18n.t('serviceErrors.chargeNotPosted', { number: apartmentNumber }));
-  }
-}
+const BILLING_SOURCE = 'billing';
 
 export function generateBilling(period: string): BillingResult {
   return withTransaction(() => {
-    const apartments = listApartments().filter((apartment) => apartment.active);
     const chargeTypes = listChargeTypes().filter((chargeType) => chargeType.active);
-    const receivables = findAccountByCode(ACCOUNT_CODES.RECEIVABLES);
-    const fees = findAccountByCode(ACCOUNT_CODES.MONTHLY_FEES);
-    if (chargeTypes.length === 0) {
-      throw new AppError(i18n.t('serviceErrors.noActiveChargeTypes'));
-    }
-    if (apartments.length === 0) {
-      throw new AppError(i18n.t('serviceErrors.noActiveApartments'));
-    }
-    if (!receivables || !fees) {
-      throw new AppError(i18n.t('serviceErrors.paymentNotPosted'));
-    }
+    if (chargeTypes.length === 0) throw new Error('serviceErrors.noActiveChargeTypes');
+    const apartments = listApartments().filter((apartment) => apartment.active);
+    if (apartments.length === 0) throw new Error('serviceErrors.noActiveApartments');
 
-    const existingByApartment = new Map<number, MonthlyCharge[]>();
-    for (const charge of listChargesForPeriod(period)) {
-      const list = existingByApartment.get(charge.apartmentId) ?? [];
-      list.push(charge);
-      existingByApartment.set(charge.apartmentId, list);
-    }
-
+    const existing = listChargesForPeriod(period);
+    const existingByApartment = new Map(existing.map((charge) => [charge.apartmentId, charge]));
     let created = 0;
-    let alreadyBilled = 0;
-    for (const apartment of apartments) {
-      const existing = existingByApartment.get(apartment.id) ?? [];
-      alreadyBilled += existing.filter((charge) => chargeTypes.some((type) => type.id === charge.chargeTypeId)).length;
+    let unchanged = 0;
 
-      for (const planned of planChargesForApartment(apartment, chargeTypes, existing)) {
-        insertMonthlyCharge({
-          apartmentId: apartment.id,
-          chargeTypeId: planned.chargeTypeId,
-          billingPeriod: period,
-          amount: planned.amount,
-        });
-        postChargeEntry(lastInsertId(), period, receivables.id, fees.id, apartment.apartmentNumber, planned.amount);
-        created += 1;
+    for (const apartment of apartments) {
+      if (existingByApartment.has(apartment.id)) {
+        unchanged += 1;
+        continue;
       }
+      for (const chargeType of chargeTypes) {
+        const amount = calculateChargeAmount(chargeType, apartment);
+        const id = insertMonthlyCharge({ apartmentId: apartment.id, chargeTypeId: chargeType.id, billingPeriod: period, amount });
+        postJournalEntry({
+          entryDate: periodDateRange(period).to,
+          description: i18n.t('serviceErrors.monthlyChargeDescription', { number: apartment.apartmentNumber }),
+          sourceType: BILLING_SOURCE,
+          sourceId: id,
+          lines: [
+            { accountId: DEBTORS_ACCOUNT, debit: amount, credit: 0 },
+            { accountId: OPERATING_INCOME_ACCOUNT, debit: 0, credit: amount },
+          ],
+        });
+      }
+      created += 1;
     }
 
-    return { created, alreadyBilled };
+    return { created, unchanged };
   });
 }
 
-export function removeBillingForPeriod(period: string): number {
+export function removeBillingForPeriod(period: string): void {
   return withTransaction(() => {
-    for (const charge of listChargesForPeriod(period)) {
+    const charges = listChargesForPeriod(period);
+    for (const charge of charges) {
       reverseSourceEntries({ sourceType: BILLING_SOURCE, sourceId: charge.id });
     }
-    return deleteChargesForPeriod(period);
+    deleteChargesForPeriod(period);
+  });
+}
+
+export function removeMonthlyCharge(charge: ChargeView): void {
+  return withTransaction(() => {
+    reverseSourceEntries({ sourceType: BILLING_SOURCE, sourceId: charge.id });
+    deleteMonthlyCharge(charge.id);
   });
 }

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Building2, FileText, PieChart, Receipt, Scale, UserRound } from 'lucide-react';
+import { AlertTriangle, Building2, CalendarRange, FileText, PieChart, Receipt, Scale, UserRound } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Field, SelectInput, TextInput } from '../../components/ui/FormFields';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { attempt } from '../../lib/attempt';
 import { currentPeriod, isValidPeriod } from '../../lib/periods';
 import { useApartmentsStore } from '../../stores/apartmentsStore';
+import { useChargesStore } from '../../stores/chargesStore';
 import { useOwnersStore } from '../../stores/ownersStore';
 import {
   buildApartmentStatement,
@@ -14,12 +15,13 @@ import {
   buildFinancialSummary,
   buildOwnerStatement,
   buildPaymentReport,
+  buildYearlySummary,
 } from '../../services/reports/reportBuilders';
 import type { ReportDocument } from '../../services/reports/types';
 import { ReportActions } from './ReportActions';
 import { ReportPreview } from './ReportPreview';
 
-type ReportKind = 'owner' | 'apartment' | 'debt' | 'payments' | 'summary';
+type ReportKind = 'owner' | 'apartment' | 'debt' | 'payments' | 'summary' | 'yearly';
 
 const REPORT_OPTIONS: { kind: ReportKind; icon: typeof FileText }[] = [
   { kind: 'owner', icon: UserRound },
@@ -27,22 +29,38 @@ const REPORT_OPTIONS: { kind: ReportKind; icon: typeof FileText }[] = [
   { kind: 'debt', icon: Scale },
   { kind: 'payments', icon: Receipt },
   { kind: 'summary', icon: PieChart },
+  { kind: 'yearly', icon: CalendarRange },
 ];
 
 interface ReportParams {
   kind: ReportKind;
   fromPeriod: string;
   toPeriod: string;
+  year: string;
   ownerId: string;
   apartmentId: string;
+  chargeTypeId: string;
 }
 
 function initialParams(): ReportParams {
   const year = currentPeriod().slice(0, 4);
-  return { kind: 'debt', fromPeriod: `${year}-01`, toPeriod: currentPeriod(), ownerId: '', apartmentId: '' };
+  return {
+    kind: 'debt',
+    fromPeriod: `${year}-01`,
+    toPeriod: currentPeriod(),
+    year,
+    ownerId: '',
+    apartmentId: '',
+    chargeTypeId: '',
+  };
 }
 
 function validateParams(params: ReportParams): string | null {
+  if (params.kind === 'yearly') {
+    const year = Number(params.year);
+    if (!params.year || !Number.isInteger(year) || year < 1900 || year > 9999) return 'reportsPage.errors.invalidYear';
+    return null;
+  }
   if (!isValidPeriod(params.fromPeriod) || !isValidPeriod(params.toPeriod)) return 'reportsPage.errors.invalidMonths';
   if (params.fromPeriod > params.toPeriod) return 'reportsPage.errors.rangeOrder';
   if (params.kind === 'owner' && !params.ownerId) return 'reportsPage.errors.selectOwner';
@@ -63,6 +81,12 @@ function buildReport(params: ReportParams): ReportDocument {
       return buildPaymentReport(range);
     case 'summary':
       return buildFinancialSummary(range);
+    case 'yearly':
+      return buildYearlySummary(
+        Number(params.year),
+        params.apartmentId ? Number(params.apartmentId) : null,
+        params.chargeTypeId ? Number(params.chargeTypeId) : null,
+      );
   }
 }
 
@@ -72,6 +96,8 @@ export function ReportsPage() {
   const refreshOwners = useOwnersStore((state) => state.refresh);
   const apartments = useApartmentsStore((state) => state.items);
   const refreshApartments = useApartmentsStore((state) => state.refresh);
+  const chargeTypes = useChargesStore((state) => state.chargeTypes);
+  const refreshCharges = useChargesStore((state) => state.refresh);
 
   const [params, setParams] = useState<ReportParams>(initialParams);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -80,7 +106,8 @@ export function ReportsPage() {
   useEffect(() => {
     refreshOwners();
     refreshApartments();
-  }, [refreshOwners, refreshApartments]);
+    refreshCharges();
+  }, [refreshOwners, refreshApartments, refreshCharges]);
 
   const update = (patch: Partial<ReportParams>) => {
     setParams((current) => ({ ...current, ...patch }));
@@ -88,9 +115,11 @@ export function ReportsPage() {
     setErrorKey(null);
   };
 
-  const usesRange = params.kind !== 'debt';
+  const usesRange = params.kind !== 'debt' && params.kind !== 'yearly';
   const showOwner = params.kind === 'owner';
-  const showApartment = params.kind === 'apartment';
+  const showApartment = params.kind === 'apartment' || params.kind === 'yearly';
+  const showYear = params.kind === 'yearly';
+  const showChargeType = params.kind === 'yearly';
 
   const handleGenerate = () => {
     const problemKey = validateParams(params);
@@ -159,7 +188,7 @@ export function ReportsPage() {
             {showApartment ? (
               <Field label={t('fields.apartment')} htmlFor="reportApartment">
                 <SelectInput id="reportApartment" value={params.apartmentId} onChange={(event) => update({ apartmentId: event.target.value })}>
-                  <option value="">{t('apartments.selectApartment')}</option>
+                  <option value="">{params.kind === 'yearly' ? t('reportsPage.allApartments') : t('apartments.selectApartment')}</option>
                   {apartments.map((apartment) => (
                     <option key={apartment.id} value={apartment.id}>
                       {t('dashboard.paymentApartment', { number: apartment.apartmentNumber })}
@@ -169,7 +198,31 @@ export function ReportsPage() {
               </Field>
             ) : null}
 
-            {usesRange ? (
+            {showChargeType ? (
+              <Field label={t('reportsPage.chargeTypeLabel')} htmlFor="reportChargeType">
+                <SelectInput id="reportChargeType" value={params.chargeTypeId} onChange={(event) => update({ chargeTypeId: event.target.value })}>
+                  <option value="">{t('reportsPage.allChargeTypes')}</option>
+                  {chargeTypes.map((chargeType) => (
+                    <option key={chargeType.id} value={chargeType.id}>
+                      {chargeType.name}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+            ) : null}
+
+            {showYear ? (
+              <Field label={t('reportsPage.yearLabel')} htmlFor="reportYear">
+                <TextInput
+                  id="reportYear"
+                  type="number"
+                  min={1900}
+                  max={9999}
+                  value={params.year}
+                  onChange={(event) => update({ year: event.target.value })}
+                />
+              </Field>
+            ) : usesRange ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1">
                 <Field label={t('reportsPage.fromMonth')} htmlFor="reportFrom">
                   <TextInput id="reportFrom" type="month" value={params.fromPeriod} onChange={(event) => update({ fromPeriod: event.target.value })} />

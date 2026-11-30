@@ -243,6 +243,96 @@ export function buildPaymentReport(range: PeriodRange): ReportDocument {
   };
 }
 
+export function buildYearlySummary(
+  year: number,
+  apartmentId: number | null,
+  chargeTypeId: number | null,
+): ReportDocument {
+  const context = createContext();
+  const range: PeriodRange = { from: `${year}-01`, to: `${year}-12` };
+  const allCharges = listChargesInRange(range.from, range.to);
+  const charges = allCharges.filter(
+    (charge) =>
+      (chargeTypeId === null || charge.chargeTypeId === chargeTypeId) &&
+      (apartmentId === null || charge.apartmentId === apartmentId),
+  );
+  const allPayments = listPayments({ fromMonth: range.from, toMonth: range.to });
+  const payments = allPayments.filter((payment) => apartmentId === null || payment.apartmentId === apartmentId);
+  const apartments = apartmentId === null ? listApartments() : listApartments().filter((item) => item.id === apartmentId);
+
+  const chargesByApartment = sumChargesByApartment(range.to);
+  const paymentsByApartment = receivablePaymentsByApartment(range.to);
+  const prepayments = allocationSumsByApartment(['overpayment'], range.to);
+  const balances = apartments.map((apartment) =>
+    calculateBalance(
+      chargesByApartment.get(apartment.id) ?? 0,
+      paymentsByApartment.get(apartment.id) ?? 0,
+      apartment.startingBalance,
+    ) - (prepayments.get(apartment.id) ?? 0),
+  );
+  const balanceSummary = summarizeBalances(balances);
+
+  const byChargeType = new Map<string, { count: number; total: number }>();
+  for (const charge of charges) {
+    const entry = byChargeType.get(charge.chargeTypeName) ?? { count: 0, total: 0 };
+    entry.count += 1;
+    entry.total = roundMoney(entry.total + charge.amount);
+    byChargeType.set(charge.chargeTypeName, entry);
+  }
+  const chargeTypeRows = [...byChargeType.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, entry]) => [name, entry.count, entry.total]);
+
+  const monthlyRows = Array.from({ length: 12 }, (_, index) => {
+    const month = `${year}-${String(index + 1).padStart(2, '0')}`;
+    return [
+      formatPeriod(month),
+      sumAmounts(charges.filter((charge) => charge.billingPeriod === month)),
+      sumAmounts(payments.filter((payment) => payment.paymentDate.startsWith(month))),
+    ];
+  });
+
+  const summary: ReportSummaryItem[] = [
+    { label: i18n.t('reportDocument.summary.year'), value: String(year) },
+    { label: i18n.t('reportDocument.summary.totalCharged'), value: money(sumAmounts(charges), context) },
+    { label: i18n.t('reportDocument.summary.totalReceived'), value: money(sumAmounts(payments), context) },
+    { label: i18n.t('reportDocument.summary.receivablesAtEnd'), value: money(balanceSummary.receivables, context) },
+    { label: i18n.t('reportDocument.summary.liabilitiesAtEnd'), value: money(balanceSummary.liabilities, context) },
+    { label: i18n.t('reportDocument.summary.totalBalanceAtEnd'), value: money(balanceSummary.totalBalance, context) },
+    { label: i18n.t('reportDocument.summary.apartments'), value: String(balanceSummary.apartmentCount) },
+  ];
+
+  const tables: ReportTable[] = [
+    {
+      heading: i18n.t('reportDocument.tables.chargesByType'),
+      columns: [
+        i18n.t('reportDocument.columns.charge'),
+        i18n.t('reportDocument.columns.entries'),
+        i18n.t('reportDocument.columns.total'),
+      ],
+      rows: chargeTypeRows,
+    },
+    {
+      heading: i18n.t('reportDocument.tables.monthly'),
+      columns: [
+        i18n.t('reportDocument.columns.period'),
+        i18n.t('reportDocument.columns.charged'),
+        i18n.t('reportDocument.columns.received'),
+      ],
+      rows: monthlyRows,
+    },
+  ];
+
+  return {
+    title: i18n.t('reportDocument.titles.yearly'),
+    subtitle: i18n.t('reportDocument.subtitles.yearly', { year, community: context.communityName }),
+    generatedAt: context.generatedAt,
+    fileName: `yearly-summary-${year}${apartmentId !== null ? `-ap${apartmentId}` : ''}${chargeTypeId !== null ? `-ct${chargeTypeId}` : ''}`,
+    summary,
+    tables,
+  };
+}
+
 export function buildFinancialSummary(range: PeriodRange): ReportDocument {
   const context = createContext();
   const charges = listChargesInRange(range.from, range.to);

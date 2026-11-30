@@ -725,12 +725,14 @@
       "apartment": "Kartoteka Lokalu",
       "debt": "Raport Zadłużeń",
       "payments": "Raport Wpłat",
-      "summary": "Podsumowanie Finansowe"
+      "summary": "Podsumowanie Finansowe",
+      "yearly": "Podsumowanie Roczne"
     },
     "subtitles": {
       "owner": "{{name}} - {{community}}",
       "apartment": "Lokal {{number}} - {{community}}",
       "range": "{{range}} - {{community}}",
+      "yearly": "Podsumowanie za {{year}} - {{community}}",
       "debt": "Zaległe salda na dzień {{period}} - {{community}}"
     },
     "tables": {
@@ -774,6 +776,7 @@
       "receivablesAtEnd": "Należności na koniec okresu",
       "liabilitiesAtEnd": "Zobowiązania na koniec okresu (nadpłaty)",
       "totalBalanceAtEnd": "Łączne saldo na koniec okresu",
+      "year": "Rok",
       "apartments": "Lokale",
       "totalInterest": "Odsetki od zaległości"
     },
@@ -840,6 +843,10 @@
       "summary": {
         "label": "Podsumowanie finansowe",
         "description": "Sumy naliczeń, wpłat i sald za wybrany okres."
+      },
+      "yearly": {
+        "label": "Podsumowanie roczne",
+        "description": "Przegląd całego wybranego roku: sumy, salda i zestawienie miesiąc po miesiącu. Opcjonalnie z filtrem według lokalu lub kategorii opłaty."
       }
     },
     "ownerLabel": "Właściciel",
@@ -847,6 +854,10 @@
     "fromMonth": "Od miesiąca",
     "toMonth": "Do miesiąca",
     "asOfMonth": "Stan na miesiąc",
+    "yearLabel": "Rok",
+    "allApartments": "Wszystkie lokale",
+    "chargeTypeLabel": "Kategoria opłaty",
+    "allChargeTypes": "Wszystkie kategorie opłat",
     "asOfHint": "Salda uwzględniają wszystkie naliczenia i wpłaty do końca tego miesiąca.",
     "generate": "Wygeneruj raport",
     "generated": "Raport został wygenerowany.",
@@ -859,6 +870,7 @@
     "print": "Drukuj",
     "errors": {
       "invalidMonths": "Wybierz poprawne miesiące.",
+      "invalidYear": "Wybierz poprawny rok.",
       "rangeOrder": "Miesiąc początkowy musi być wcześniejszy niż miesiąc końcowy.",
       "selectOwner": "Wybierz właściciela.",
       "selectApartment": "Wybierz lokal."
@@ -910,6 +922,10 @@
     "removeMessage": "Wszystkie naliczenia za wybrany miesiąc zostaną usunięte. Tej operacji nie można cofnąć.",
     "removeConfirm": "Usuń naliczenia",
     "removed": "Naliczenia za miesiąc zostały usunięte",
+    "deleteChargeLabel": "Usuń naliczenie",
+    "deleteChargeTitle": "Usunąć naliczenie „{{charge}}” dla lokalu {{number}}?",
+    "deleteChargeMessage": "Naliczenie {{amount}} za {{period}} zostanie usunięte, a jego zapis księgowy skustomowany. Tej operacji nie można cofnąć.",
+    "chargeDeleted": "Naliczenie zostało usunięte",
     "generate": "Generuj naliczenia",
     "alreadyBilled": "Naliczenia za {{period}} już istnieją.",
     "created": "Utworzono {{count}} pozycji naliczeń za {{period}}.",

@@ -725,12 +725,14 @@
       "apartment": "Apartment Account Statement",
       "debt": "Debt Report",
       "payments": "Payment Report",
-      "summary": "Financial Summary"
+      "summary": "Financial Summary",
+      "yearly": "Yearly Summary"
     },
     "subtitles": {
       "owner": "{{name}} - {{community}}",
       "apartment": "Apartment {{number}} - {{community}}",
       "range": "{{range}} - {{community}}",
+      "yearly": "Summary of {{year}} - {{community}}",
       "debt": "Outstanding balances as of {{period}} - {{community}}"
     },
     "tables": {
@@ -774,6 +776,7 @@
       "receivablesAtEnd": "Receivables at period end",
       "liabilitiesAtEnd": "Liabilities at period end (credits)",
       "totalBalanceAtEnd": "Total balance at period end",
+      "year": "Year",
       "apartments": "Apartments",
       "totalInterest": "Late payment interest"
     },
@@ -840,6 +843,10 @@
       "summary": {
         "label": "Financial summary",
         "description": "Totals of charges, payments and balances for a period."
+      },
+      "yearly": {
+        "label": "Yearly summary",
+        "description": "Overview of the whole selected year: totals, balances and a month-by-month breakdown. Optionally filtered by apartment or charge category."
       }
     },
     "ownerLabel": "Owner",
@@ -847,6 +854,10 @@
     "fromMonth": "From month",
     "toMonth": "To month",
     "asOfMonth": "As of month",
+    "yearLabel": "Year",
+    "allApartments": "All apartments",
+    "chargeTypeLabel": "Charge category",
+    "allChargeTypes": "All charge categories",
     "asOfHint": "Balances include all charges and payments up to the end of this month.",
     "generate": "Generate report",
     "generated": "Report generated.",
@@ -859,6 +870,7 @@
     "print": "Print",
     "errors": {
       "invalidMonths": "Choose valid months.",
+      "invalidYear": "Choose a valid year.",
       "rangeOrder": "The start month must be before the end month.",
       "selectOwner": "Select an owner.",
       "selectApartment": "Select an apartment."
@@ -910,6 +922,10 @@
     "removeMessage": "All charges for the selected month will be removed. This cannot be undone.",
     "removeConfirm": "Remove charges",
     "removed": "Charges for the month were removed",
+    "deleteChargeLabel": "Delete charge",
+    "deleteChargeTitle": "Delete charge \"{{charge}}\" for apartment {{number}}?",
+    "deleteChargeMessage": "The charge of {{amount}} for {{period}} will be deleted and its accounting entry reversed. This cannot be undone.",
+    "chargeDeleted": "Charge deleted",
     "generate": "Generate charges",
     "alreadyBilled": "Charges for {{period}} already exist.",
     "created": "Created {{count}} charge entries for {{period}}.",

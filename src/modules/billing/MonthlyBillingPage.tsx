@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Receipt, Trash2, WandSparkles } from 'lucide
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { IconButton } from '../../components/ui/IconButton';
 import { Modal } from '../../components/ui/Modal';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { SearchInput } from '../../components/ui/SearchInput';
@@ -26,12 +27,14 @@ export function MonthlyBillingPage() {
   const refresh = useBillingStore((state) => state.refresh);
   const generate = useBillingStore((state) => state.generate);
   const removeBilling = useBillingStore((state) => state.removeBilling);
+  const removeCharge = useBillingStore((state) => state.removeCharge);
   const currency = useSettingsStore((state) => state.settings.currency);
   const apartments = useApartmentsStore((state) => state.items);
   const refreshApartments = useApartmentsStore((state) => state.refresh);
 
   const [query, setQuery] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [chargeToRemove, setChargeToRemove] = useState<ChargeView | null>(null);
   const [detailApartmentId, setDetailApartmentId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -186,6 +189,9 @@ export function MonthlyBillingPage() {
               <tr className="text-left text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                 <th className="py-2 font-medium">{t('charges.columns.charge')}</th>
                 <th className="py-2 text-right font-medium">{t('fields.amount')}</th>
+                <th className="py-2">
+                  <span className="sr-only">{t('actions.actions')}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -194,6 +200,15 @@ export function MonthlyBillingPage() {
                   <td className="py-2 text-neutral-900 dark:text-neutral-100">{charge.chargeTypeName}</td>
                   <td className="py-2 text-right font-medium tabular-nums text-neutral-900 dark:text-neutral-100">
                     {money(charge.amount)}
+                  </td>
+                  <td className="py-2 text-right">
+                    <IconButton
+                      label={t('billing.deleteChargeLabel')}
+                      tone="danger"
+                      onClick={() => setChargeToRemove(charge)}
+                    >
+                      <Trash2 size={14} />
+                    </IconButton>
                   </td>
                 </tr>
               ))}
@@ -208,6 +223,31 @@ export function MonthlyBillingPage() {
             </tfoot>
           </table>
         </Modal>
+      ) : null}
+
+      {chargeToRemove !== null ? (
+        <ConfirmDialog
+          title={t('billing.deleteChargeTitle', {
+            charge: chargeToRemove.chargeTypeName,
+            number: chargeToRemove.apartmentNumber,
+          })}
+          message={t('billing.deleteChargeMessage', {
+            amount: money(chargeToRemove.amount),
+            period: formatPeriod(period),
+          })}
+          confirmLabel={t('actions.delete')}
+          onCancel={() => setChargeToRemove(null)}
+          onConfirm={() => {
+            const charge = chargeToRemove;
+            setChargeToRemove(null);
+            if (charge === null) return;
+            attempt(() => removeCharge(charge), t('billing.chargeDeleted'));
+            if (detailApartmentId === charge.apartmentId) {
+              const stillThere = useBillingStore.getState().charges.some((c) => c.apartmentId === charge.apartmentId);
+              if (!stillThere) setDetailApartmentId(null);
+            }
+          }}
+        />
       ) : null}
 
       {confirmRemove ? (

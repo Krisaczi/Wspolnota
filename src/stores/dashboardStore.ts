@@ -8,6 +8,7 @@ import { calculateBalance, summarizeBalances, type BalanceSummary } from '../dom
 import type { PaymentView } from '../domain/types';
 import { currentPeriod } from '../lib/periods';
 import { calculateDashboardMetrics, type DashboardMetrics } from '../services/accounting/balanceCalculationService';
+import { categorySettlements, type CategorySettlement } from '../services/accounting/settlementService';
 
 const RECENT_PAYMENT_LIMIT = 8;
 
@@ -15,6 +16,7 @@ interface DashboardState {
   summary: BalanceSummary;
   accounting: DashboardMetrics;
   recentPayments: PaymentView[];
+  settlement: { charged: number; collected: number; outstanding: number; topCategories: CategorySettlement[] };
   refresh: () => void;
 }
 
@@ -36,10 +38,13 @@ const EMPTY_ACCOUNTING: DashboardMetrics = {
   netResult: 0,
 };
 
+const EMPTY_SETTLEMENT = { charged: 0, collected: 0, outstanding: 0, topCategories: [] as CategorySettlement[] };
+
 export const useDashboardStore = create<DashboardState>()((set) => ({
   summary: EMPTY_SUMMARY,
   accounting: EMPTY_ACCOUNTING,
   recentPayments: [],
+  settlement: EMPTY_SETTLEMENT,
   refresh: () => {
     const charges = sumChargesByApartment();
     const meterBalances = meterBalancesByApartment();
@@ -54,10 +59,19 @@ export const useDashboardStore = create<DashboardState>()((set) => ({
         apartment.startingBalance,
       ) - (prepayments.get(apartment.id) ?? 0),
     );
+    const rows = categorySettlements(currentPeriod());
+    const charged = rows.reduce((sum, row) => sum + row.charged, 0);
+    const collected = rows.reduce((sum, row) => sum + row.paid, 0);
     set({
       summary: summarizeBalances(balances),
       accounting: calculateDashboardMetrics(currentPeriod()),
       recentPayments: listPayments().slice(0, RECENT_PAYMENT_LIMIT),
+      settlement: {
+        charged,
+        collected,
+        outstanding: rows.reduce((sum, row) => sum + row.outstanding, 0),
+        topCategories: [...rows].sort((a, b) => b.outstanding - a.outstanding).slice(0, 4),
+      },
     });
   },
 }));

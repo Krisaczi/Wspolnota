@@ -15,6 +15,8 @@ import { periodDateRange } from '../lib/periods';
 import { AppError } from '../lib/errors';
 import type { ChargeView, MonthlyCharge } from '../domain/types';
 import { postJournalEntry, reverseSourceEntries } from './accounting/accountingService';
+import { matchChargeTypeToCategory } from '../domain/accounting/categoryMatching';
+import { ALLOCATION_ACCOUNT_CODES } from '../domain/accounting/chargeCategories';
 
 export interface BillingResult {
   created: number;
@@ -28,16 +30,22 @@ function postChargeEntry(
   period: string,
   receivablesId: number,
   feesId: number,
+  chargeTypeName: string,
   apartmentNumber: string,
   amount: number,
 ): void {
+  // Financial accounting: the charge is a receivable funded by operating contributions
+  // (or the charge type's own revenue account, e.g. funds). Owner payments never touch
+  // expense accounts; service-level charged/paid tracking lives in the settlement layer.
+  const category = matchChargeTypeToCategory(chargeTypeName);
+  const incomeAccountId = category ? (findAccountByCode(ALLOCATION_ACCOUNT_CODES[category])?.id ?? feesId) : feesId;
   const result = postJournalEntry(
     {
       entryDate: periodDateRange(period).to,
       description: i18n.t('serviceErrors.monthlyChargeDescription', { number: apartmentNumber }),
       lines: [
         { accountId: receivablesId, debitAmount: amount, creditAmount: 0 },
-        { accountId: feesId, debitAmount: 0, creditAmount: amount },
+        { accountId: incomeAccountId, debitAmount: 0, creditAmount: amount },
       ],
     },
     { sourceType: BILLING_SOURCE, sourceId: chargeId },
@@ -83,7 +91,16 @@ export function generateBilling(period: string): BillingResult {
           billingPeriod: period,
           amount: planned.amount,
         });
-        postChargeEntry(lastInsertId(), period, receivables.id, fees.id, apartment.apartmentNumber, planned.amount);
+        const typeName = chargeTypes.find((type) => type.id === planned.chargeTypeId)?.name ?? '';
+        postChargeEntry(
+          lastInsertId(),
+          period,
+          receivables.id,
+          fees.id,
+          typeName,
+          apartment.apartmentNumber,
+          planned.amount,
+        );
         created += 1;
       }
     }

@@ -66,12 +66,30 @@ export function allocationSumsByApartment(categories: ChargeCategory[], upToMont
   return new Map(rows.map((row) => [Number(row.apartment_id), Number(row.total)]));
 }
 
+/** Non-overpayment allocation totals per category for one apartment, up to the given month. */
+export function allocationCategorySumsForApartment(
+  apartmentId: number,
+  upToMonth: string,
+  excludePaymentId?: number,
+): Map<ChargeCategory, number> {
+  const rows = queryRows(
+    `SELECT pa.charge_category AS category, SUM(pa.amount) AS total
+       FROM payment_allocations pa
+       JOIN payments p ON p.id = pa.payment_id
+      WHERE p.apartment_id = ? AND substr(p.payment_date, 1, 7) <= ? AND pa.charge_category != 'overpayment'
+        ${excludePaymentId ? 'AND pa.payment_id != ?' : ''}
+      GROUP BY pa.charge_category`,
+    excludePaymentId ? [apartmentId, upToMonth, excludePaymentId] : [apartmentId, upToMonth],
+  );
+  return new Map(rows.map((row) => [String(row.category) as ChargeCategory, Number(row.total)]));
+}
+
 /**
  * The portion of each payment that reduces the owner's outstanding balance:
- * settled operating/meter/maintenance/other categories plus the whole of any
- * unallocated (legacy) payment, whose automatic split settles receivables first.
+ * settled categories plus the whole of any unallocated (legacy) payment, whose
+ * automatic split settles receivables first.
  */
-export function receivablePaymentsByApartment(upToMonth?: string): Map<number, number> {
+export function receivablePaymentsByApartment(upToMonth?: string, excludePaymentId?: number): Map<number, number> {
   const rows = queryRows(
     `SELECT p.apartment_id AS apartment_id,
             SUM(CASE
@@ -80,9 +98,11 @@ export function receivablePaymentsByApartment(upToMonth?: string): Map<number, n
               ELSE p.amount
             END) AS total
        FROM payments p
-      ${upToMonth ? 'WHERE substr(p.payment_date, 1, 7) <= ?' : ''}
+      WHERE 1 = 1
+      ${upToMonth ? 'AND substr(p.payment_date, 1, 7) <= ?' : ''}
+      ${excludePaymentId ? 'AND p.id != ?' : ''}
       GROUP BY p.apartment_id`,
-    upToMonth ? [upToMonth] : [],
+    [...(upToMonth ? [upToMonth] : []), ...(excludePaymentId ? [excludePaymentId] : [])],
   );
   return new Map(rows.map((row) => [Number(row.apartment_id), Number(row.total)]));
 }

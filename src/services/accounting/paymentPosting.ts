@@ -71,7 +71,7 @@ export function savePayment(input: PaymentInput, id: number | null): void {
     reverseSourceEntries({ sourceType: PAYMENT_SOURCE, sourceId: id });
     deletePaymentAllocations(id);
     updatePayment(id, input);
-    postPaymentEntry(id, input);
+    re-post(id, input);
   });
 }
 

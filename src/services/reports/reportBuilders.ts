@@ -12,6 +12,140 @@ import { roundMoney } from '../../lib/money';
 import { formatPeriod, periodDateRange, todayIso } from '../../lib/periods';
 import type { ReportDocument, ReportSummaryItem, ReportTable } from './types';
 import { createReportContext as createContext, money, type ReportContext } from './reportContext';
+import {
+  categorySettlements,
+  ownerCategorySettlements,
+  costRecoveryRows,
+} from '../accounting/settlementService';
+
+function settlementCategoryLabel(category: string): string {
+  return i18n.t(`payments.allocation.categories.${category}`);
+}
+
+/** Service Settlement Summary: charged / paid / outstanding / collection rate per category. */
+export function buildSettlementSummary(asOf: string): ReportDocument {
+  const context = createContext();
+  const rows = categorySettlements(asOf);
+  const totalCharged = rows.reduce((sum, row) => sum + row.charged, 0);
+  const totalPaid = rows.reduce((sum, row) => sum + row.paid, 0);
+  const totalOutstanding = rows.reduce((sum, row) => sum + row.outstanding, 0);
+
+  return {
+    title: i18n.t('reportDocument.titles.settlementSummary'),
+    subtitle: i18n.t('reportDocument.subtitles.debt', { period: formatPeriod(asOf), community: context.communityName }),
+    generatedAt: context.generatedAt,
+    fileName: `service-settlement-summary-${asOf}`,
+    summary: [
+      { label: i18n.t('reportDocument.settlement.totalCharged'), value: money(totalCharged, context) },
+      { label: i18n.t('reportDocument.settlement.totalPaid'), value: money(totalPaid, context) },
+      { label: i18n.t('reportDocument.settlement.totalOutstanding'), value: money(totalOutstanding, context) },
+    ],
+    tables: [
+      {
+        heading: i18n.t('reportDocument.settlement.byCategory'),
+        columns: [
+          i18n.t('reportDocument.settlement.category'),
+          i18n.t('reportDocument.settlement.charged'),
+          i18n.t('reportDocument.settlement.paid'),
+          i18n.t('reportDocument.settlement.outstanding'),
+          i18n.t('reportDocument.settlement.collectionRate'),
+        ],
+        rows: rows.map((row) => [
+          settlementCategoryLabel(row.category),
+          row.charged,
+          row.paid,
+          row.outstanding,
+          `${row.collectionRate.toFixed(1)}%`,
+        ]),
+      },
+    ],
+  };
+}
+
+/** Owner Service Statement: charged / paid / outstanding per owner and category. */
+export function buildOwnerServiceStatement(asOf: string): ReportDocument {
+  const context = createContext();
+  const owners = ownerCategorySettlements(asOf);
+  const tables: ReportTable[] = [];
+  for (const owner of owners) {
+    tables.push({
+      heading: owner.ownerName || i18n.t('apartments.noOwner'),
+      columns: [
+        i18n.t('reportDocument.settlement.category'),
+        i18n.t('reportDocument.settlement.charged'),
+        i18n.t('reportDocument.settlement.paid'),
+        i18n.t('reportDocument.settlement.outstanding'),
+      ],
+      rows: owner.rows
+        .filter((row) => row.charged !== 0 || row.paid !== 0)
+        .map((row) => [
+          settlementCategoryLabel(row.category),
+          row.charged,
+          row.paid,
+          row.outstanding,
+        ]),
+    });
+  }
+
+  return {
+    title: i18n.t('reportDocument.titles.ownerService'),
+    subtitle: i18n.t('reportDocument.subtitles.debt', { period: formatPeriod(asOf), community: context.communityName }),
+    generatedAt: context.generatedAt,
+    fileName: `owner-service-statement-${asOf}`,
+    summary: [
+      { label: i18n.t('reportDocument.settlement.ownersCount'), value: String(owners.length) },
+      {
+        label: i18n.t('reportDocument.settlement.totalOutstanding'),
+        value: money(owners.reduce((sum, owner) => sum + owner.totalOutstanding, 0), context),
+      },
+    ],
+    tables,
+  };
+}
+
+/** Community Cost Recovery: owner charges vs supplier costs per category. */
+export function buildCostRecoveryReport(asOf: string): ReportDocument {
+  const context = createContext();
+  const rows = costRecoveryRows(asOf);
+
+  return {
+    title: i18n.t('reportDocument.titles.costRecovery'),
+    subtitle: i18n.t('reportDocument.subtitles.debt', { period: formatPeriod(asOf), community: context.communityName }),
+    generatedAt: context.generatedAt,
+    fileName: `cost-recovery-${asOf}`,
+    summary: [
+      {
+        label: i18n.t('reportDocument.settlement.ownerChargesTotal'),
+        value: money(rows.reduce((sum, row) => sum + row.ownerCharges, 0), context),
+      },
+      {
+        label: i18n.t('reportDocument.settlement.supplierCostsTotal'),
+        value: money(rows.reduce((sum, row) => sum + row.supplierCosts, 0), context),
+      },
+      {
+        label: i18n.t('reportDocument.settlement.varianceTotal'),
+        value: money(rows.reduce((sum, row) => sum + row.variance, 0), context),
+      },
+    ],
+    tables: [
+      {
+        heading: i18n.t('reportDocument.settlement.costRecovery'),
+        columns: [
+          i18n.t('reportDocument.settlement.category'),
+          i18n.t('reportDocument.settlement.ownerCharges'),
+          i18n.t('reportDocument.settlement.supplierCosts'),
+          i18n.t('reportDocument.settlement.variance'),
+        ],
+        rows: rows.map((row) => [
+          settlementCategoryLabel(row.category),
+          row.ownerCharges,
+          row.supplierCosts,
+          row.variance,
+        ]),
+      },
+    ],
+  };
+}
 
 interface PeriodRange {
   from: string;
@@ -32,6 +166,25 @@ function sumAmounts<T extends { amount: number }>(items: T[]): number {
 function interestAsOfDate(period: string): string {
   const end = periodDateRange(period).to;
   return end >= todayIso() ? todayIso() : end;
+}
+
+function chargesTotalsTable(charges: ChargeView[]): ReportTable {
+  const byType = new Map<string, { count: number; total: number }>();
+  for (const charge of charges) {
+    const entry = byType.get(charge.chargeTypeName) ?? { count: 0, total: 0 };
+    entry.count += 1;
+    entry.total = roundMoney(entry.total + charge.amount);
+    byType.set(charge.chargeTypeName, entry);
+  }
+  return {
+    heading: i18n.t('reportDocument.tables.chargesByType'),
+    columns: [
+      i18n.t('reportDocument.columns.charge'),
+      i18n.t('reportDocument.columns.entries'),
+      i18n.t('reportDocument.columns.total'),
+    ],
+    rows: [...byType.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, entry]) => [name, entry.count, entry.total]),
+  };
 }
 
 function chargesTable(charges: ChargeView[]): ReportTable {
@@ -72,6 +225,7 @@ function buildStatement(
   apartments: ApartmentRecord[],
   range: PeriodRange,
   context: ReportContext,
+  chargeDetail: 'details' | 'totals' = 'details',
 ): ReportDocument {
   const apartmentIds = new Set(apartments.map((apartment) => apartment.id));
   const charges = listChargesInRange(range.from, range.to).filter((charge) => apartmentIds.has(charge.apartmentId));
@@ -132,7 +286,7 @@ function buildStatement(
         ],
         rows: perApartment,
       },
-      chargesTable(charges),
+      chargeDetail === 'totals' ? chargesTotalsTable(charges) : chargesTable(charges),
       paymentsTable(payments),
     ],
   };
@@ -153,7 +307,7 @@ export function buildOwnerStatement(ownerId: number, range: PeriodRange): Report
   );
 }
 
-export function buildApartmentStatement(apartmentId: number, range: PeriodRange): ReportDocument {
+export function buildApartmentStatement(apartmentId: number, range: PeriodRange, chargeDetail: 'details' | 'totals' = 'details'): ReportDocument {
   const context = createContext();
   const apartment = listApartments().find((item) => item.id === apartmentId);
   if (!apartment) throw new Error(i18n.t('serviceErrors.apartmentNotFound'));
@@ -167,6 +321,7 @@ export function buildApartmentStatement(apartmentId: number, range: PeriodRange)
     [apartment],
     range,
     context,
+    chargeDetail,
   );
 }
 

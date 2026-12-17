@@ -11,17 +11,20 @@ import { useChargesStore } from '../../stores/chargesStore';
 import { useOwnersStore } from '../../stores/ownersStore';
 import {
   buildApartmentStatement,
+  buildCostRecoveryReport,
   buildDebtReport,
   buildFinancialSummary,
+  buildOwnerServiceStatement,
   buildOwnerStatement,
   buildPaymentReport,
+  buildSettlementSummary,
   buildYearlySummary,
 } from '../../services/reports/reportBuilders';
 import type { ReportDocument } from '../../services/reports/types';
 import { ReportActions } from './ReportActions';
 import { ReportPreview } from './ReportPreview';
 
-type ReportKind = 'owner' | 'apartment' | 'debt' | 'payments' | 'summary' | 'yearly';
+type ReportKind = 'owner' | 'apartment' | 'debt' | 'payments' | 'summary' | 'yearly' | 'settlementSummary' | 'ownerService' | 'costRecovery';
 
 const REPORT_OPTIONS: { kind: ReportKind; icon: typeof FileText }[] = [
   { kind: 'owner', icon: UserRound },
@@ -30,6 +33,9 @@ const REPORT_OPTIONS: { kind: ReportKind; icon: typeof FileText }[] = [
   { kind: 'payments', icon: Receipt },
   { kind: 'summary', icon: PieChart },
   { kind: 'yearly', icon: CalendarRange },
+  { kind: 'settlementSummary', icon: PieChart },
+  { kind: 'ownerService', icon: UserRound },
+  { kind: 'costRecovery', icon: FileText },
 ];
 
 interface ReportParams {
@@ -40,6 +46,7 @@ interface ReportParams {
   ownerId: string;
   apartmentId: string;
   chargeTypeId: string;
+  chargeDetail: 'details' | 'totals';
 }
 
 function initialParams(): ReportParams {
@@ -52,6 +59,7 @@ function initialParams(): ReportParams {
     ownerId: '',
     apartmentId: '',
     chargeTypeId: '',
+    chargeDetail: 'details',
   };
 }
 
@@ -74,13 +82,19 @@ function buildReport(params: ReportParams): ReportDocument {
     case 'owner':
       return buildOwnerStatement(Number(params.ownerId), range);
     case 'apartment':
-      return buildApartmentStatement(Number(params.apartmentId), range);
+      return buildApartmentStatement(Number(params.apartmentId), range, params.chargeDetail);
     case 'debt':
       return buildDebtReport(params.toPeriod);
     case 'payments':
       return buildPaymentReport(range);
     case 'summary':
       return buildFinancialSummary(range);
+    case 'settlementSummary':
+      return buildSettlementSummary(params.toPeriod);
+    case 'ownerService':
+      return buildOwnerServiceStatement(params.toPeriod);
+    case 'costRecovery':
+      return buildCostRecoveryReport(params.toPeriod);
     case 'yearly':
       return buildYearlySummary(
         Number(params.year),
@@ -115,9 +129,10 @@ export function ReportsPage() {
     setErrorKey(null);
   };
 
-  const usesRange = params.kind !== 'debt' && params.kind !== 'yearly';
+  const usesRange = params.kind !== 'debt' && params.kind !== 'yearly' && params.kind !== 'settlementSummary' && params.kind !== 'ownerService' && params.kind !== 'costRecovery';
   const showOwner = params.kind === 'owner';
   const showApartment = params.kind === 'apartment' || params.kind === 'yearly';
+  const showChargeDetail = params.kind === 'apartment';
   const showYear = params.kind === 'yearly';
   const showChargeType = params.kind === 'yearly';
 
@@ -128,7 +143,7 @@ export function ReportsPage() {
       setReport(null);
       return;
     }
-    const outcome = attempt(() => buildReport(params), t('reportsPage.generated'));
+    const outcome = attempt(() => buildReport(params), t('reportsPage.generated')); 
     if (outcome.ok) setReport(outcome.value);
   };
 
@@ -194,6 +209,19 @@ export function ReportsPage() {
                       {t('dashboard.paymentApartment', { number: apartment.apartmentNumber })}
                     </option>
                   ))}
+                </SelectInput>
+              </Field>
+            ) : null}
+
+            {showChargeDetail ? (
+              <Field label={t('reportsPage.chargeDetailLabel')} htmlFor="reportChargeDetail">
+                <SelectInput
+                  id="reportChargeDetail"
+                  value={params.chargeDetail}
+                  onChange={(event) => update({ chargeDetail: event.target.value as 'details' | 'totals' })}
+                >
+                  <option value="details">{t('reportsPage.chargeDetailDetails')}</option>
+                  <option value="totals">{t('reportsPage.chargeDetailTotals')}</option>
                 </SelectInput>
               </Field>
             ) : null}

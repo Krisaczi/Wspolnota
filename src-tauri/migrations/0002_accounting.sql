@@ -50,6 +50,7 @@ INSERT OR IGNORE INTO accounts (code, name, type, system_account) VALUES
   ('4060', 'Maintenance and Repairs', 'EXPENSE', 1),
   ('4070', 'Insurance', 'EXPENSE', 1),
   ('4080', 'Administrative Costs', 'EXPENSE', 1),
+  ('4090', 'Accounting Services', 'EXPENSE', 1),
   ('7010', 'Monthly Community Fees', 'INCOME', 1),
   ('7020', 'Interest Income', 'INCOME', 1),
   ('7090', 'Other Income', 'INCOME', 1);

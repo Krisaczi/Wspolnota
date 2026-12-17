@@ -57,5 +57,7 @@ export const ACCOUNTING_SCHEMA_SQL = `
     ('4080', 'Administrative Costs', 'EXPENSE', 1),
     ('7010', 'Monthly Community Fees', 'INCOME', 1),
     ('7020', 'Interest Income', 'INCOME', 1),
+    ('7040', 'Renovation Fund', 'INCOME', 1),
+    ('7050', 'Water Advance', 'INCOME', 1),
     ('7090', 'Other Income', 'INCOME', 1);
 `;

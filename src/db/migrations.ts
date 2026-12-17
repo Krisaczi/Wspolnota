@@ -371,6 +371,85 @@ const migrations: Migration[] = [
       CREATE INDEX idx_payment_allocations_category ON payment_allocations(charge_category);
     `,
   },
+  {
+    version: 14,
+    sql: `
+      ALTER TABLE payment_allocations RENAME TO payment_allocations_old;
+
+      CREATE TABLE payment_allocations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        payment_id INTEGER NOT NULL REFERENCES payments(id) ON DELETE RESTRICT,
+        charge_category TEXT NOT NULL CHECK (charge_category IN (
+          'cleaning', 'electricity', 'water_sewage', 'waste', 'repairs', 'admin',
+          'accounting', 'maintenance', 'water_advance', 'operating', 'meter',
+          'other', 'overpayment')),
+        amount REAL NOT NULL CHECK (amount > 0),
+        note TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      INSERT INTO payment_allocations (id, payment_id, charge_category, amount, note, created_at)
+        SELECT id, payment_id, charge_category, amount, note, created_at
+          FROM payment_allocations_old
+         ORDER BY id;
+
+      DROP TABLE payment_allocations_old;
+
+      CREATE INDEX idx_payment_allocations_payment ON payment_allocations(payment_id);
+      CREATE INDEX idx_payment_allocations_category ON payment_allocations(charge_category);
+
+      INSERT OR IGNORE INTO accounts (code, name, type, system_account) VALUES
+        ('4090', 'Accounting Services', 'EXPENSE', 1),
+        ('7040', 'Renovation Fund', 'INCOME', 1),
+        ('7050', 'Water Advance', 'INCOME', 1);
+    `,
+  },
+  {
+    version: 15,
+    sql: `
+      DROP TABLE IF EXISTS _loser_charges;
+      DROP TABLE IF EXISTS _loser_billing_entries;
+      CREATE TEMP TABLE _loser_charges AS
+      SELECT c.id
+        FROM monthly_charges c
+        JOIN charge_types t ON t.id = c.charge_type_id
+       WHERE c.id > (SELECT MIN(c2.id) FROM monthly_charges c2
+                      JOIN charge_types t2 ON t2.id = c2.charge_type_id
+                      WHERE c2.apartment_id = c.apartment_id
+                        AND c2.billing_period = c.billing_period
+                        AND LOWER(TRIM(t2.name)) = LOWER(TRIM(t.name)));
+
+      CREATE TEMP TABLE _loser_billing_entries AS
+      SELECT e.id FROM journal_entries e
+       WHERE e.source_type = 'billing'
+         AND e.source_id IN (SELECT id FROM _loser_charges);
+
+      DELETE FROM journal_entry_lines
+       WHERE journal_entry_id IN (SELECT id FROM _loser_billing_entries)
+          OR journal_entry_id IN (SELECT r.id FROM journal_entries r
+                                   WHERE r.reversal_of_id IN (SELECT id FROM _loser_billing_entries));
+
+      DELETE FROM journal_entries
+       WHERE reversal_of_id IN (SELECT id FROM _loser_billing_entries);
+
+      DELETE FROM journal_entries
+       WHERE id IN (SELECT id FROM _loser_billing_entries);
+
+      DELETE FROM monthly_charges WHERE id IN (SELECT id FROM _loser_charges);
+
+      UPDATE monthly_charges
+         SET charge_type_id = (SELECT MIN(d.id) FROM charge_types d
+                                WHERE LOWER(TRIM(d.name)) = LOWER(TRIM((SELECT name FROM charge_types WHERE id = monthly_charges.charge_type_id))))
+       WHERE charge_type_id NOT IN (
+         SELECT MIN(id) FROM charge_types GROUP BY LOWER(TRIM(name))
+       );
+
+      DELETE FROM charge_types
+       WHERE id NOT IN (SELECT MIN(id) FROM charge_types GROUP BY LOWER(TRIM(name)));
+
+      CREATE UNIQUE INDEX idx_charge_types_name_unique ON charge_types (LOWER(TRIM(name)));
+    `,
+  },
 ];
 
 export function runMigrations(db: Database): boolean {

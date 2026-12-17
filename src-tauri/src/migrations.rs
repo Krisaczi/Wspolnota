@@ -13,7 +13,9 @@ const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_initial.sql"),
     include_str!("../migrations/0010_meter_posting.sql"),
     include_str!("../migrations/0011_supplier_income_posting.sql"),
     include_str!("../migrations/0012_payment_allocations.sql"),
-    include_str!("../migrations/0013_allocation_categories.sql")];
+    include_str!("../migrations/0013_allocation_categories.sql"),
+    include_str!("../migrations/0014_allocation_categories_expand.sql"),
+    include_str!("../migrations/0015_charge_type_unique_name.sql")];
 
 /// Applies pending migrations inside transactions and returns the number applied.
 pub fn run_migrations(conn: &Connection) -> Result<usize, rusqlite::Error> {

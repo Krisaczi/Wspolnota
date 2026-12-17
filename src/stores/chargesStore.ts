@@ -24,7 +24,7 @@ export const useChargesStore = create<ChargesState>()((set, get) => ({
     const name = input.name.trim().toLowerCase();
     const duplicate = listChargeTypes().find(
       (type) => type.name.trim().toLowerCase() === name && type.id !== id,
-  );
+    );
     if (duplicate) throw new AppError(i18n.t('serviceErrors.chargeTypeDuplicate', { name: duplicate.name }));
     if (id === null) insertChargeType(input);
     else updateChargeType(id, input);

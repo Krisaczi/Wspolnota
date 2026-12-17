@@ -86,8 +86,8 @@ export function allocationCategorySumsForApartment(
 
 /**
  * The portion of each payment that reduces the owner's outstanding balance:
- * settled categories plus the whole of any unallocated (legacy) payment, whose
- * automatic split settles receivables first.
+ * settled operating/meter/maintenance/other categories plus the whole of any
+ * unallocated (legacy) payment, whose automatic split settles receivables first.
  */
 export function receivablePaymentsByApartment(upToMonth?: string, excludePaymentId?: number): Map<number, number> {
   const rows = queryRows(

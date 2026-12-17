@@ -391,6 +391,13 @@
       "netResultHint": "Income minus expenses this month."
     },
     "accountingThisMonth": "Accounting this month",
+    "settlement": {
+      "title": "Service settlement (management view)",
+      "totalCharged": "Total charged",
+      "totalCollected": "Total collected",
+      "totalOutstanding": "Total outstanding",
+      "collectionRate": "Collection rate"
+    },
     "description": "Community overview for today.",
     "paymentApartment": "Apartment {{number}}",
     "debtors": {
@@ -726,7 +733,10 @@
       "debt": "Debt Report",
       "payments": "Payment Report",
       "summary": "Financial Summary",
-      "yearly": "Yearly Summary"
+      "yearly": "Yearly Summary",
+      "settlementSummary": "Service Settlement Summary",
+      "ownerService": "Owner Service Statement",
+      "costRecovery": "Community Cost Recovery Report"
     },
     "subtitles": {
       "owner": "{{name}} - {{community}}",
@@ -780,6 +790,25 @@
       "apartments": "Apartments",
       "totalInterest": "Late payment interest"
     },
+    "settlement": {
+      "totalCharged": "Total charged",
+      "totalPaid": "Total paid",
+      "totalOutstanding": "Total outstanding",
+      "byCategory": "Settlement by service category",
+      "category": "Category",
+      "charged": "Charged",
+      "paid": "Paid",
+      "outstanding": "Outstanding",
+      "collectionRate": "Collection rate",
+      "ownersCount": "Owners",
+      "ownerCharges": "Owner charges",
+      "supplierCosts": "Supplier costs",
+      "variance": "Variance",
+      "ownerChargesTotal": "Owner charges total",
+      "supplierCostsTotal": "Supplier costs total",
+      "varianceTotal": "Variance total",
+      "costRecovery": "Cost recovery by category"
+    },
     "generated": "Generated: {{date}}",
     "page": "Page {{page}} of {{total}}",
     "savedTo": "Saved to {{path}}"
@@ -805,6 +834,7 @@
     "meterDescription": "Meter settlement, apartment {{number}}",
     "meterNotPosted": "The meter settlement could not be posted to the accounts.",
     "noActiveChargeTypes": "There are no active charge types. Activate or create a charge type before generating billing.",
+    "chargeTypeDuplicate": "A charge type named \"{{name}}\" already exists. Charge type names must be unique to prevent double charging.",
     "noActiveApartments": "There are no active apartments to bill.",
     "apartmentMissing": "This apartment no longer exists.",
     "newOwnerMissing": "The selected new owner no longer exists.",
@@ -844,6 +874,18 @@
         "label": "Financial summary",
         "description": "Totals of charges, payments and balances for a period."
       },
+      "settlementSummary": {
+        "label": "Service settlement summary",
+        "description": "Charged, paid and outstanding per service category, with collection rate."
+      },
+      "ownerService": {
+        "label": "Owner service statement",
+        "description": "Per-owner charged, paid and outstanding amounts by service category."
+      },
+      "costRecovery": {
+        "label": "Community cost recovery",
+        "description": "Owner charges versus supplier costs per service category."
+      },
       "yearly": {
         "label": "Yearly summary",
         "description": "Overview of the whole selected year: totals, balances and a month-by-month breakdown. Optionally filtered by apartment or charge category."
@@ -858,6 +900,9 @@
     "allApartments": "All apartments",
     "chargeTypeLabel": "Charge category",
     "allChargeTypes": "All charge categories",
+    "chargeDetailLabel": "Charges shown as",
+    "chargeDetailDetails": "Details (each charge line)",
+    "chargeDetailTotals": "Totals per charge category",
     "asOfHint": "Balances include all charges and payments up to the end of this month.",
     "generate": "Generate report",
     "generated": "Report generated.",
@@ -900,6 +945,9 @@
     },
     "form": {
       "editTitle": "Edit charge",
+      "description": "Pick a standard charge or type your own, and set how it is calculated.",
+      "preset": "Standard charges",
+      "presetCustom": "Custom (type below)",
       "description": "Set the charge name and how it is calculated for apartments.",
       "name": "Charge name",
       "namePlaceholder": "e.g. Maintenance fee",
@@ -996,6 +1044,12 @@
     },
     "allocation": {
       "title": "Payment allocation",
+      "modeAuto": "Automatic",
+      "modeManual": "Manual",
+      "autoHint": "Split automatically in this order: outstanding amounts per account, remainder as overpayment.",
+      "autoNeedsApartmentAndAmount": "Choose an apartment and enter the amount to see the automatic split.",
+      "autoEmpty": "Nothing to allocate — everything is already settled, so the full amount goes to overpayment.",
+      "autoLine": "Automatic allocation line {{line}}",
       "hint": "No allocation lines — the payment will be split automatically between debt settlement and overpayment. Use \"Add allocation line\" to assign amounts to specific accounts.",
       "addLine": "Add allocation line",
       "removeLine": "Remove allocation line",
@@ -1013,9 +1067,17 @@
       "chooseCategory": "Choose charge category",
       "categoryFor": "Allocation {{line}} category",
       "categories": {
+        "cleaning": "Cleaning Services",
+        "electricity": "Electricity",
+        "water_sewage": "Water and Sewage",
+        "waste": "Waste Disposal",
+        "repairs": "Maintenance and Repairs",
+        "admin": "Administrative Costs",
+        "accounting": "Accounting Services",
+        "maintenance": "Maintenance Fund",
+        "water_advance": "Water Advance",
         "operating": "Operating Contributions",
         "meter": "Meter Settlements",
-        "maintenance": "Maintenance Fund",
         "other": "Other Charges",
         "overpayment": "Overpayment (owner credit)"
       }
@@ -1042,8 +1104,11 @@
     "4060": "Maintenance and Repairs",
     "4070": "Insurance",
     "4080": "Administrative Costs",
+    "4090": "Accounting Services",
     "7010": "Monthly Community Fees",
     "7020": "Interest Income",
+    "7040": "Renovation Fund",
+    "7050": "Water Advance",
     "7090": "Other Income"
   }
 }
